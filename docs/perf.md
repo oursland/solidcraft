@@ -1490,8 +1490,8 @@ happens in the app when a person's camera move ends.
 ## A sheet's views: bodies prepared and meshed once between them (2026-12-03, #25781)
 
 A design of 104 bodies with spline (NURBS) skins, on a sheet with the four standard views at 1:5,
-took about 95 s to draw in the Drawing workspace, and each change of the base view's scale took
-about 58 s to draw again (the view and the two projected from it). A CPU sample of the view threads
+took about 12 s to draw in the Drawing workspace, and each change of the base view's scale took
+about 9 s to draw again (the view and the two projected from it). A CPU sample of the view threads
 put nearly all of a view's time in `hlr::prepare`, which prepares a body for exact hidden lines:
 it trims every face, inverting the face's surface at each boundary sample, and that iterates on a
 spline surface. Two things were done once per view that do not depend on the view:
@@ -1508,17 +1508,24 @@ spline surface. Two things were done once per view that do not depend on the vie
    this serves a sheet built in one go too.
 
 Opening the sheet in the app, alternating builds of main and of the change, each run on a fresh
-sheet (Apple M2 Max, `profiling` builds, load average 12 to 30 from other work):
+sheet (Apple M2 Max, `profiling` builds, load average 13 to 21 from other work, medians with the
+range):
 
 | | Before | After | |
 |---|---:|---:|---:|
-| four standard views drawn (5 and 3 runs) | 95 s (92 to 97) | 31 s (30 to 34) | 3.1× |
-| base view's scale changed, three views redrawn (4 runs each) | 58 s (57 to 59) | 26 s (24 to 29) | 2.2× |
+| four standard views drawn (4 runs each) | 11.6 s (11.5 to 12.9) | 4.2 s (3.8 to 5.0) | 2.8× |
+| base view's scale changed, three views redrawn (6 runs each) | 8.9 s (8.2 to 10.6) | 4.0 s (3.6 to 4.6) | 2.2× |
 
-What is left is the first view: as `drawing.export` reports it, preparing takes about 29 s there
-and 0.1 s in each view after it. Nearly all of those 29 s trim the faces of bodies that have a
-freeform face and are then drawn from their mesh; telling such a body before it is trimmed is a
-change of its own (#22974).
+A fifth run of each was left out: a burst of other work on the machine doubled both.
+
+What is left is the first view, which still prepares every body (about 2.8 s of the 4.2 s). Nearly
+all of that trims the faces of bodies that have a freeform face and are then drawn from their mesh;
+telling such a body before it is trimmed is a change of its own (#22974). With a stand-in for it on
+top of this change, the four views draw in 2.1 s and a scale change redraws in 2.1 s.
+
+Measure with the display on and the window in view. With the display off, macOS moves the app to
+its background scheduling band (the efficiency cores), and every one of these times was 7 to 10
+times longer: `taskpolicy -b -p <pid>` shows the same on demand.
 
 Nothing changed in what is drawn: the sheet exported as SVG from both builds has the same paths
 (compared with the object ids, which each run draws anew, left out).
