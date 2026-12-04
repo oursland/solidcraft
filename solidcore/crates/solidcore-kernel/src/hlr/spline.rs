@@ -92,16 +92,20 @@ pub(crate) struct NurbsSurface {
 }
 
 impl NurbsSurface {
-    /// An estimate of the heap the surface owns: its control net and knots, and its evaluator's,
-    /// taken as a second copy of them.
+    /// An estimate of the heap the surface owns: its control net and knots, and its evaluator's.
+    /// The evaluator holds three nets of 32 bytes a point, as this one's are (its own control
+    /// points, NLib's net and NLib's Euclidean net with its weights), and two copies of the knots
+    /// (its own and NLib's).
     pub(crate) fn heap_bytes(&self) -> usize {
         use std::mem::size_of;
-        2 * (self.ctrl.capacity() * size_of::<Hom>()
-            + self
-                .knots
-                .iter()
-                .map(|k| k.capacity() * size_of::<f64>())
-                .sum::<usize>())
+        let net = self.ctrl.capacity() * size_of::<Hom>();
+        let knots = self
+            .knots
+            .iter()
+            .map(|k| k.capacity() * size_of::<f64>())
+            .sum::<usize>();
+        net.saturating_mul(4)
+            .saturating_add(knots.saturating_mul(3))
     }
 
     /// The surface of `rows` (`rows[i][j]`, i along u) on knots `u` and `v`; `None` when the

@@ -208,24 +208,28 @@ impl Prepared {
             .faces
             .iter()
             .map(|f| {
-                size_of::<FaceData>()
-                    + f.trim.heap_bytes()
+                f.trim.heap_bytes()
                     + f.surface.heap_bytes()
                     + f.group.capacity() * size_of::<usize>()
             })
-            .fold(0usize, usize::saturating_add);
+            .fold(
+                self.faces.capacity() * size_of::<FaceData>(),
+                usize::saturating_add,
+            );
         let edges = self
             .edges
             .iter()
             .map(|e| {
-                size_of::<EdgeData>()
-                    + e.curve.heap_bytes()
+                e.curve.heap_bytes()
                     + e.faces.capacity() * size_of::<usize>()
                     + e.ranges
                         .as_ref()
                         .map_or(0, |r| r.capacity() * size_of::<[f64; 2]>())
             })
-            .fold(0usize, usize::saturating_add);
+            .fold(
+                self.edges.capacity() * size_of::<EdgeData>(),
+                usize::saturating_add,
+            );
         let clips = self
             .silhouette_clips
             .iter()
