@@ -374,6 +374,36 @@ fn on_subassembly_a_part_in_a_free_subassembly_moves_inside_it() {
     assert!(origin(&h, &[free]).dist(Vec3::new(0.0, 20.0, 0.0)) < 0.5, "Whole assembly moves the subassembly: {:?}", origin(&h, &[free]));
 }
 
+/// Align follows the Drag choice as a drag does: on Subassembly, aligning a face of a free part
+/// inside a free subassembly to the base's top moves the part, flush, and leaves the
+/// subassembly's placement exactly where it is.
+#[test]
+fn on_subassembly_align_moves_a_part_in_a_free_subassembly_not_the_subassembly() {
+    let (mut h, _, free) = two_parts();
+    let asm = h.app.session.doc.occurrences.iter().find(|o| o.id == free).map_or(0, |o| o.component);
+    run(&mut h, "component.activate", json!({"component": asm}));
+    let leaf = run(&mut h, "component.create", json!({"name": "Leaf"}))["occurrence"].as_u64().expect("occurrence");
+    run(&mut h, "solid.box", json!({"length": 4, "width": 4, "height": 4, "corner": [40, 0, 0]}));
+    run(&mut h, "component.activate", json!({"component": "root"}));
+    run(&mut h, "assembly.drag_scope", json!({"scope": "subassembly"}));
+    h.frames(2);
+    let stays = world(&h, &[free]);
+    // Off the faces' centres and edges, so the clicks take the faces, not a snap point.
+    let (from, to) = (Vec3::new(41.0, 3.0, 4.0), Vec3::new(1.0, -2.0, 10.0));
+    crate::test_support::click(&mut h, "button:occurrence.align");
+    for p in [from, to] {
+        let at = screen(&mut h, p);
+        h.call("ui.click", json!({"x": at.x, "y": at.y}));
+        h.frames(2);
+    }
+    h.step(&json!({"click": {"handle": "dialog:ok"}})).expect("OK");
+    h.frames(2);
+    assert!(h.app.dialog.is_none(), "OK closes it: {:?}", h.app.status);
+    assert_eq!(world(&h, &[free]), stays, "the subassembly stays");
+    let moved = solidcraft_engine::doc::apply_point(&world(&h, &[free, leaf]), from);
+    assert!((moved.z - 10.0).abs() < 1e-6, "the part's top face lies in the base's top plane: {moved:?}");
+}
+
 /// A free subassembly with a hinge inside it: on Subassembly, a drag and an Alt-turn on the arm
 /// leave the subassembly's placement exactly where it is.
 #[test]
